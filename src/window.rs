@@ -1,21 +1,24 @@
 // Mandatory COSMIC imports
 use cosmic::{
-    app::Core,
-    iced::{
+    app::Core, iced::{
         core::window,
         platform_specific::shell::commands::popup::{destroy_popup, get_popup},
         window::Id,
         Limits,
-    },
-    Action, Element, Task,
+    }, widget::canvas::path::lyon_path::geom::euclid::num::Floor, Action, Element, Task
 };
 
 // Used Widgets
 use cosmic::widget::{list_column, settings, text, toggler};
+use moontool::moon::{
+    ForDateTime,
+    MoonCalendar,
+    MoonPhase
+};
 
 // ID
 const ID: &str = "com.github.crsct.CosmicAppletMoonphase";
-
+const FULL_MOON: &str = "com.github.crsct.CosmicAppletMoonphase.FullMoon";
 
 /*
 *  Every COSMIC model must be a struct data type.
@@ -27,18 +30,53 @@ const ID: &str = "com.github.crsct.CosmicAppletMoonphase";
 *  Next we have our custom field that we will manipulate the value of based
 *  on the message we send.
 */
-#[derive(Default)]
 pub struct Window {
     core: Core,
     popup: Option<Id>,
-    is_enabled: bool,
+    phase: MoonPhase
 }
 
 #[derive(Clone, Debug)]
 pub enum Message {
     TogglePopup,         // Mandatory for open and close the applet
     PopupClosed(Id),     // Mandatory for the applet to know if it's been closed
-    EnableDisable(bool), // Our custom message to update the isEnabled field on the model
+}
+
+impl Window {
+    fn phase_icon_name(&self) -> &'static str {
+        let age: i32 = self.phase.age.floor() as i32;
+        return match age{
+            0 => "wi-moon-new",
+            1 => "wi-moon-waxing-crescent-1",
+            2 => "wi-moon-waxing-crescent-2",
+            3 => "wi-moon-waxing-crescent-3",
+            4 => "wi-moon-waxing-crescent-4",
+            5 => "wi-moon-waxing-crescent-5",
+            6 => "wi-moon-waxing-crescent-6",
+            7 => "wi-moon-first-quarter",
+            8 => "wi-moon-waxing-gibbous-1",
+            9 => "wi-moon-waxing-gibbous-2",
+            10 => "wi-moon-waxing-gibbous-3",
+            11 => "wi-moon-waxing-gibbous-4",
+            12 => "wi-moon-waxing-gibbous-5",
+            13 => "wi-moon-waxing-gibbous-6",
+            14 => "wi-moon-full",
+            15 => "wi-moon-waning-gibbous-1",
+            16 => "wi-moon-waning-gibbous-2",
+            17 => "wi-moon-waning-gibbous-3",
+            18 => "wi-moon-waning-gibbous-4",
+            19 => "wi-moon-waning-gibbous-5",
+            20 => "wi-moon-waning-gibbous-6",
+            21 => "wi-moon-third-quarter",
+            22 => "wi-moon-waning-crescent-1",
+            23 => "wi-moon-waning-crescent-2",
+            24 => "wi-moon-waning-crescent-3",
+            25 => "wi-moon-waning-crescent-4",
+            26 => "wi-moon-waning-crescent-5",
+            27 => "wi-moon-waning-crescent-6",
+            _ => "wi-moon-new"
+        };
+    }
 }
 
 impl cosmic::Application for Window {
@@ -72,8 +110,8 @@ impl cosmic::Application for Window {
     fn init(core: Core, _flags: Self::Flags) -> (Self, Task<Action<Self::Message>>) {
         let window = Window {
             core,                 // Set the incoming core
-            is_enabled: false,    // Set out isEnabled field to false to start disabled
-            ..Default::default()  // Set everything else to the default values
+            popup: None,
+            phase: MoonPhase::now(),
         };
 
         (window, Task::none())
@@ -123,10 +161,10 @@ impl cosmic::Application for Window {
                     self.popup = None;
                 }
             }
-            Message::EnableDisable(is_enabled) => self.is_enabled = is_enabled,
         }
         Task::none() // Again not doing anything that requires multi-threading here.
     }
+
 
     /*
      *  For an applet, the view function describes what an applet looks like. There's a
@@ -134,9 +172,11 @@ impl cosmic::Application for Window {
      *  opened.
      */
     fn view(&self) -> Element<Message> {
+
+
         self.core
             .applet
-            .icon_button("display-symbolic") // Using a default button image
+            .icon_button(self.phase_icon_name())
             .on_press(Message::TogglePopup)
             .into()
     }
@@ -148,16 +188,8 @@ impl cosmic::Application for Window {
             .padding(5)
             .spacing(0)
             .add(settings::item(
-                "Is this enabled?",
-                text(if self.is_enabled {
-                    "It is enabled!"
-                } else {
-                    "It's not enabled!"
-                }),
-            ))
-            .add(settings::item(
-                "Enable/Disable",
-                toggler(self.is_enabled).on_toggle(Message::EnableDisable),
+                "Moonphase: ",
+                text(self.phase.phase.name())
             ));
 
         // Set the widget content list as the popup_container for the applet
