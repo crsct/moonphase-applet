@@ -1,0 +1,12 @@
+[package]
+name = "cosmic-applet-moonphase"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+moontool = "1.3.0"
+
+[dependencies.libcosmic]
+git = "https://github.com/pop-os/libcosmic"
+default-features = false
+features = ["applet", "tokio", "wayland"]
