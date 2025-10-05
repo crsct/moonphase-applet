@@ -1,24 +1,38 @@
 // Mandatory COSMIC imports
 use cosmic::{
-    app::Core, iced::{
-        core::window,
-        platform_specific::shell::commands::popup::{destroy_popup, get_popup},
-        window::Id,
-        Limits,
-    }, widget::canvas::path::lyon_path::geom::euclid::num::Floor, Action, Element, Task
+    app::Core, applet::padded_control, cosmic_theme::Spacing, iced::{
+        alignment::Horizontal::Left, core::window, platform_specific::shell::commands::popup::{destroy_popup, get_popup}, window::Id, Alignment, Length::{self, Fill}, Limits
+    }, iced_widget::{column, row}, surface, theme, widget::{container, divider, text}, Action, Element, Task
 };
 
+macro_rules! EPL {
+    ($x:expr) => {
+        if $x == 1 { "" } else { "s" }
+    };
+}
+
+
+pub fn fmt_phase_time(gm: &UTCDateTime) -> String {
+    format!(
+        "{:<9} {:>2}:{:0>2} UTC {:>2} {:<5} {}",
+        gm.dayname().unwrap_or(""),
+        gm.hour,
+        gm.minute,
+        gm.day,
+        gm.monthname().unwrap_or(""),
+        gm.year,
+    )
+}
+
 // Used Widgets
-use cosmic::widget::{list_column, settings, text, toggler};
 use moontool::moon::{
     ForDateTime,
     MoonCalendar,
-    MoonPhase
+    MoonPhase, UTCDateTime
 };
 
 // ID
 const ID: &str = "com.github.crsct.CosmicAppletMoonphase";
-const FULL_MOON: &str = "com.github.crsct.CosmicAppletMoonphase.FullMoon";
 
 /*
 *  Every COSMIC model must be a struct data type.
@@ -33,7 +47,8 @@ const FULL_MOON: &str = "com.github.crsct.CosmicAppletMoonphase.FullMoon";
 pub struct Window {
     core: Core,
     popup: Option<Id>,
-    phase: MoonPhase
+    phase: MoonPhase,
+    cal: MoonCalendar
 }
 
 #[derive(Clone, Debug)]
@@ -112,6 +127,7 @@ impl cosmic::Application for Window {
             core,                 // Set the incoming core
             popup: None,
             phase: MoonPhase::now(),
+            cal: MoonCalendar::for_datetime(&UTCDateTime::now())
         };
 
         (window, Task::none())
@@ -147,7 +163,7 @@ impl cosmic::Application for Window {
                     );
 
                     popup_settings.positioner.size_limits = Limits::NONE
-                        .max_width(372.0)
+                        .max_width(500.0)
                         .min_width(300.0)
                         .min_height(200.0)
                         .max_height(1080.0);
@@ -172,8 +188,6 @@ impl cosmic::Application for Window {
      *  opened.
      */
     fn view(&self) -> Element<Message> {
-
-
         self.core
             .applet
             .icon_button(self.phase_icon_name())
@@ -183,16 +197,115 @@ impl cosmic::Application for Window {
 
     // The actual GUI window for the applet. It's a popup.
     fn view_window(&self, _id: Id) -> Element<Message> {
-        // A text box to show if we've enabled or disabled anything in the model
-        let content_list = list_column()
-            .padding(5)
-            .spacing(0)
-            .add(settings::item(
-                "Moonphase: ",
-                text(self.phase.phase.name())
-            ));
+        let Spacing {
+            space_xxxs,
+            space_xxs,
+            space_s,
+            ..
+        } = theme::active().cosmic().spacing;
+
+        let aom = &self.phase.age;
+        let aom_d = (aom.trunc() as i32).unsigned_abs();
+        let aom_h = ((24.0 * (aom - aom.floor())).trunc() as i32).unsigned_abs();
+        let aom_m = ((1440.0 * (aom - aom.floor()) % 60.0).trunc() as i32).unsigned_abs();
+        
+        let lnm = &self.cal.last_new_moon_utc;
+        let fq = &self.cal.first_quarter_utc;
+        let fm = &self.cal.full_moon_utc;
+        let lq = &self.cal.last_quarter_utc;
+        let nnm = &self.cal.next_new_moon_utc;
+        
+        let content_list = column![
+            padded_control(
+                row![
+                    text::body("Moonphase").width(Length::Fill),
+                    text::body(self.phase.phase.name())
+                ]
+            ).width(Length::Fill),
+            padded_control(
+                row![
+                    text::body("Age of Moon").width(Length::Fill),
+                    text::body(
+                        format!("{} day{}, {} hour{}, {} minute{}", 
+                            aom_d, EPL!(aom_d),
+                            aom_h, EPL!(aom_h),
+                            aom_m, EPL!(aom_m), 
+                        )
+                    )
+                ]
+            ).width(Length::Fill),
+            padded_control(
+                row![
+                    text::body("Lunation").width(Length::Fill),
+                    text::body(format!("{:.2}%", self.phase.fraction_of_lunation * 100.0))
+                ]
+            ),
+            padded_control(divider::horizontal::default()).padding([space_xxs, space_s]),
+            padded_control(
+                column![
+                    text::body("Last new moon:").width(Length::Fill),
+                    row![
+                        text::body(format!("{}", 
+                            lnm.dayname().unwrap_or(""))).width(Length::Fill),
+                        text::body(format!("{:02}:{:02} \t {} {} {}", 
+                            lnm.hour, lnm.minute,
+                            lnm.day, lnm.monthname().unwrap_or(""), lnm.year))
+                    ]
+                    
+                ]
+            ).width(Length::Fill),
+            padded_control(
+                column![
+                    text::body("First Quarter").width(Length::Fill),   
+                    row![
+                        text::body(format!("{}", 
+                            fq.dayname().unwrap_or(""))).width(Length::Fill),
+                        text::body(format!("{:02}:{:02} \t {} {} {}", 
+                            fq.hour, fq.minute,
+                            fq.day, fq.monthname().unwrap_or(""), fq.year))
+                    ]
+                ]
+            ).width(Length::Fill),
+            padded_control(
+                column![
+                    text::body("Full Moon").width(Length::Fill),
+                    row![
+                        text::body(format!("{}", 
+                            fm.dayname().unwrap_or(""))).width(Length::Fill),
+                        text::body(format!("{:02}:{:02} \t {} {} {}", 
+                            fm.hour, fm.minute,
+                            fm.day, fm.monthname().unwrap_or(""), fm.year))
+                    ]
+                ]
+            ).width(Length::Fill),
+            padded_control(
+                column![
+                    text::body("Last Quarter").width(Length::Fill),
+                    row![
+                        text::body(format!("{}", 
+                            lq.dayname().unwrap_or(""))),
+                        text::body(format!("{:02}:{:02}",  
+                            lq.hour, lq.minute)),
+                        text::body(format!("{:>2} {:>9} {}",
+                            lq.day, lq.monthname().unwrap_or(""), lq.year))
+                    ]
+                ]
+            ).width(Length::Fill),
+            padded_control(
+                column![
+                    text::body("Next new moon").width(Length::Fill),
+                    row![
+                        text::body(format!("{}", 
+                            nnm.dayname().unwrap_or(""))).width(Length::Fill),
+                        text::body(format!("{:02}:{:02} \t {} {} {}", 
+                            nnm.hour, nnm.minute,
+                            nnm.day, nnm.monthname().unwrap_or(""), nnm.year))
+                    ]
+                ]
+            ).width(Length::Fill),
+        ].padding([8,0]);
 
         // Set the widget content list as the popup_container for the applet
-        self.core.applet.popup_container(content_list).into()
+        self.core.applet.popup_container(content_list).min_width(300.).into()
     }
 }
