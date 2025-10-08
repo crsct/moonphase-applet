@@ -1,9 +1,20 @@
-// Mandatory COSMIC imports
 use cosmic::{
-    app::Core, applet::padded_control, cosmic_theme::Spacing, iced::{
-        alignment::Horizontal::Left, core::window, platform_specific::shell::commands::popup::{destroy_popup, get_popup}, window::Id, Alignment, Length::{self, Fill}, Limits
-    }, iced_widget::{column, row}, surface, theme, widget::{container, divider, text}, Action, Element, Task
+    theme, Action, Element, Task
 };
+use cosmic::app::Core;
+use cosmic::iced::{
+    Length::{self, Fill},
+    Limits, window::Id,
+    core::window,
+};
+use cosmic::iced::time::{self, Instant};
+use std::time::{Duration};
+use cosmic::iced_widget::{column, row};
+use cosmic::widget::{container, divider, text};
+use cosmic::applet::padded_control;
+use cosmic::cosmic_theme::Spacing;
+use cosmic::iced::platform_specific::shell::commands::popup::{destroy_popup, get_popup};
+use chrono::Utc;
 
 macro_rules! EPL {
     ($x:expr) => {
@@ -11,146 +22,161 @@ macro_rules! EPL {
     };
 }
 
-
-pub fn fmt_phase_time(gm: &UTCDateTime) -> String {
-    format!(
-        "{:<9} {:>2}:{:0>2} UTC {:>2} {:<5} {}",
-        gm.dayname().unwrap_or(""),
-        gm.hour,
-        gm.minute,
-        gm.day,
-        gm.monthname().unwrap_or(""),
-        gm.year,
-    )
-}
-
-// Used Widgets
 use moontool::moon::{
     ForDateTime,
     MoonCalendar,
-    MoonPhase, UTCDateTime
+    MoonPhase, UTCDateTime,
+    Phase
 };
 
-// ID
+// I
 const ID: &str = "com.github.crsct.CosmicAppletMoonphase";
+const DAY: i64 = 86400;
+const DEMO: bool = false;
 
-/*
-*  Every COSMIC model must be a struct data type.
-*  Mandatory fields for a COSMIC Applet are core and popup.
-*  Core is the core settings that allow it to interact with COSMIC
-*  and popup, as you'll see later, is the field that allows us to open
-*  and close the applet.
-*
-*  Next we have our custom field that we will manipulate the value of based
-*  on the message we send.
-*/
 pub struct Window {
     core: Core,
     popup: Option<Id>,
     phase: MoonPhase,
-    cal: MoonCalendar
+    cal: MoonCalendar,
+    icon_name: String,
+    timestamp: i64
 }
 
 #[derive(Clone, Debug)]
 pub enum Message {
-    TogglePopup,         // Mandatory for open and close the applet
-    PopupClosed(Id),     // Mandatory for the applet to know if it's been closed
+    TogglePopup,
+    PopupClosed(Id), 
+    UpdateMoonphase(Instant)
 }
 
 impl Window {
-    fn phase_icon_name(&self) -> &'static str {
-        let age: i32 = self.phase.age.floor() as i32;
-        return match age{
-            0 => "wi-moon-new",
-            1 => "wi-moon-waxing-crescent-1",
-            2 => "wi-moon-waxing-crescent-2",
-            3 => "wi-moon-waxing-crescent-3",
-            4 => "wi-moon-waxing-crescent-4",
-            5 => "wi-moon-waxing-crescent-5",
-            6 => "wi-moon-waxing-crescent-6",
-            7 => "wi-moon-first-quarter",
-            8 => "wi-moon-waxing-gibbous-1",
-            9 => "wi-moon-waxing-gibbous-2",
-            10 => "wi-moon-waxing-gibbous-3",
-            11 => "wi-moon-waxing-gibbous-4",
-            12 => "wi-moon-waxing-gibbous-5",
-            13 => "wi-moon-waxing-gibbous-6",
-            14 => "wi-moon-full",
-            15 => "wi-moon-waning-gibbous-1",
-            16 => "wi-moon-waning-gibbous-2",
-            17 => "wi-moon-waning-gibbous-3",
-            18 => "wi-moon-waning-gibbous-4",
-            19 => "wi-moon-waning-gibbous-5",
-            20 => "wi-moon-waning-gibbous-6",
-            21 => "wi-moon-third-quarter",
-            22 => "wi-moon-waning-crescent-1",
-            23 => "wi-moon-waning-crescent-2",
-            24 => "wi-moon-waning-crescent-3",
-            25 => "wi-moon-waning-crescent-4",
-            26 => "wi-moon-waning-crescent-5",
-            27 => "wi-moon-waning-crescent-6",
-            _ => "wi-moon-new"
+    fn phase_icon_name(timestamp: i64, phase: &Phase, cal: &MoonCalendar) -> String {
+        let prefix = "wi-moon-";
+        let phase = match phase {
+            Phase::NewMoon => "new",
+            Phase::FirstQuarter => "first-quarter",
+            Phase::LastQuarter => "third-quarter",
+            Phase::FullMoon => "full-moon",
+            Phase::WaningCrescent => &Window::iterate_icon_name(timestamp, phase, cal, "waning-crescent-1".to_string()),
+            Phase::WaningGibbous => &Window::iterate_icon_name(timestamp, phase, cal, "waning-gibbous-1".to_string()),
+            Phase::WaxingCrescent => &Window::iterate_icon_name(timestamp, phase, cal, "waxing-crescent-1".to_string()),
+            Phase::WaxingGibbous => &Window::iterate_icon_name(timestamp, phase, cal, "waxing-gibbous-1".to_string())
         };
+        return prefix.to_owned() + phase;
+
     }
+
+    fn to_next_phase(timestamp: i64, phase: &Phase, cal: &MoonCalendar) -> i32 {
+        let target = match phase {
+            Phase::WaxingCrescent => cal.first_quarter_utc.to_timestamp().expect(""),
+            Phase::WaxingGibbous => cal.full_moon_utc.to_timestamp().expect(""),
+            Phase::WaningCrescent => cal.next_new_moon_utc.to_timestamp().expect(""),
+            Phase::WaningGibbous => cal.last_quarter_utc.to_timestamp().expect(""),
+            _ => cal.first_quarter_utc.to_timestamp().expect("")
+        };
+
+        // let now = Utc::now().timestamp() as f64;
+        let now = timestamp;
+        let time_to = target - now;
+        let dif = 7 - (time_to / DAY);
+        return dif as i32;
+    }
+
+    fn iterate_icon_name(timestamp: i64, phase: &Phase, cal: &MoonCalendar, icon_name: String) -> String {
+        let vec: Vec<&str> = icon_name.matches(char::is_numeric).collect();
+        let mut i;
+        if let Some(n) = vec.get(0) {
+            i = n.parse().unwrap();
+            if i < 6 {
+                i = Window::to_next_phase(timestamp, phase, cal);
+                if i > 6 { i = 6 }
+            } else { i = 6 }
+            return icon_name.replace(n, &i.to_string());
+        }
+        return icon_name
+    }
+
+    // fn phase_icon_name(&self) -> &'static str {
+    //     let age: i32 = self.phase.age.floor() as i32;
+    //     let icon = match age{
+    //         0 => "wi-moon-new",
+    //         1 => "wi-moon-waxing-crescent-1",
+    //         2 => "wi-moon-waxing-crescent-2",
+    //         3 => "wi-moon-waxing-crescent-3",
+    //         4 => "wi-moon-waxing-crescent-4",
+    //         5..=6 => "wi-moon-waxing-crescent-5",
+    //         7 => "wi-moon-first-quarter",
+    //         8 => "wi-moon-waxing-gibbous-1",
+    //         9 => "wi-moon-waxing-gibbous-2",
+    //         10 => "wi-moon-waxing-gibbous-3",
+    //         11 => "wi-moon-waxing-gibbous-4",
+    //         12 => "wi-moon-waxing-gibbous-5",
+    //         13 => "wi-moon-waxing-gibbous-6",
+    //         14 => "wi-moon-full",
+    //         15 => "wi-moon-waning-gibbous-1",
+    //         16 => "wi-moon-waning-gibbous-2",
+    //         17 => "wi-moon-waning-gibbous-3",
+    //         18 => "wi-moon-waning-gibbous-4",
+    //         19 => "wi-moon-waning-gibbous-5",
+    //         20 => "wi-moon-waning-gibbous-6",
+    //         21 => "wi-moon-third-quarter",
+    //         22 => "wi-moon-waning-crescent-1",
+    //         23 => "wi-moon-waning-crescent-2",
+    //         24 => "wi-moon-waning-crescent-3",
+    //         25 => "wi-moon-waning-crescent-4",
+    //         26 => "wi-moon-waning-crescent-5",
+    //         27 => "wi-moon-waning-crescent-6",
+    //         _ => "wi-moon-new"
+    //     };
+    //     return icon;
+    // }
 }
 
 impl cosmic::Application for Window {
-    /*
-     *  Executors are a mandatory thing for both COSMIC Applications and Applets.
-     *  They're basically what allows for multi-threaded async operations for things that
-     *  may take too long and block the thread the GUI is running on. This is also where
-     *  Tasks take place.
-     */
     type Executor = cosmic::SingleThreadExecutor;
-    type Flags = (); // Honestly not sure what these are for.
-    type Message = Message; // These are setting the application messages to our Message enum
-    const APP_ID: &'static str = ID; // This is where we set our const above to the actual ID
+    type Flags = (); 
+    type Message = Message;
+    const APP_ID: &'static str = ID;
 
-    // Setup the immutable core functionality.
     fn core(&self) -> &Core {
         &self.core
     }
 
-    // Set up the mutable core functionality.
     fn core_mut(&mut self) -> &mut Core {
         &mut self.core
     }
 
-    // Initialize the applet
-    /*
-     *  The parameters are the Core and flags (again not sure what to do with these).
-     *  The function returns our model struct initialized and an Option<Task<Action<Self::Message>>>,
-     *  in this case there is no command so it returns a None value with the type of Task in its place.
-     */
     fn init(core: Core, _flags: Self::Flags) -> (Self, Task<Action<Self::Message>>) {
+        let phase = MoonPhase::now();
+        let cal = MoonCalendar::for_datetime(&UTCDateTime::now());
+        let timestamp = Utc::now().timestamp();
+        let icon_name = Window::phase_icon_name(timestamp, &phase.phase, &cal);
+
         let window = Window {
-            core,                 // Set the incoming core
+            core,
             popup: None,
-            phase: MoonPhase::now(),
-            cal: MoonCalendar::for_datetime(&UTCDateTime::now())
+            phase,
+            cal,
+            timestamp,
+            icon_name,
         };
 
         (window, Task::none())
     }
-
-    // Create what happens when the applet is closed
+   
     fn on_close_requested(&self, id: window::Id) -> Option<Message> {
         // Pass the PopupClosed message to the update function
         Some(Message::PopupClosed(id))
     }
 
-    // Here is the update function, it's the one that handles all of the messages that
-    // are passed within the applet.
     fn update(&mut self, message: Message) -> Task<Action<Self::Message>> {
         // match on what message was sent
         match message {
-            // Handle the TogglePopup message
             Message::TogglePopup => {
-                // Close the popup
                 return if let Some(popup_id) = self.popup.take() {
                     destroy_popup(popup_id)
                 } else {
-                    // Create and "open" the popup
                     let new_id = Id::unique();
                     self.popup.replace(new_id);
 
@@ -171,17 +197,29 @@ impl cosmic::Application for Window {
                     get_popup(popup_settings)
                 };
             }
-            // Unset the popup field after it's been closed
             Message::PopupClosed(popup_id) => {
                 if self.popup.as_ref() == Some(&popup_id) {
                     self.popup = None;
                 }
             }
+            Message::UpdateMoonphase(_) => {
+                if DEMO {
+                    self.timestamp += DAY;
+                    self.cal = MoonCalendar::for_timestamp(self.timestamp).expect("");
+                    self.phase = MoonPhase::for_timestamp(self.timestamp).expect("");
+                    
+                } else { self.phase = MoonPhase::now(); }
+                self.icon_name = Window::phase_icon_name(self.timestamp, &self.phase.phase, &self.cal);
+            }
         }
-        Task::none() // Again not doing anything that requires multi-threading here.
+        Task::none()
     }
 
-
+    fn subscription(&self) -> cosmic::iced::Subscription<Self::Message> {
+        let duration: Duration = Duration::new( if DEMO { 1 } else { 3600 }, 0);
+        return time::every(duration).map(Message::UpdateMoonphase);
+    }
+    
     /*
      *  For an applet, the view function describes what an applet looks like. There's a
      *  secondary view function (view_window) that shows the widgets in the popup when it's
@@ -190,7 +228,7 @@ impl cosmic::Application for Window {
     fn view(&self) -> Element<Message> {
         self.core
             .applet
-            .icon_button(self.phase_icon_name())
+            .icon_button(&self.icon_name)
             .on_press(Message::TogglePopup)
             .into()
     }
@@ -240,69 +278,26 @@ impl cosmic::Application for Window {
                     text::body(format!("{:.2}%", self.phase.fraction_of_lunation * 100.0))
                 ]
             ),
-            padded_control(divider::horizontal::default()).padding([space_xxs, space_s]),
-            padded_control(
-                column![
-                    text::body("Last new moon:").width(Length::Fill),
-                    row![
-                        text::body(format!("{}", 
-                            lnm.dayname().unwrap_or(""))).width(Length::Fill),
-                        text::body(format!("{:02}:{:02} \t {} {} {}", 
-                            lnm.hour, lnm.minute,
-                            lnm.day, lnm.monthname().unwrap_or(""), lnm.year))
-                    ]
-                    
-                ]
-            ).width(Length::Fill),
-            padded_control(
-                column![
-                    text::body("First Quarter").width(Length::Fill),   
-                    row![
-                        text::body(format!("{}", 
-                            fq.dayname().unwrap_or(""))).width(Length::Fill),
-                        text::body(format!("{:02}:{:02} \t {} {} {}", 
-                            fq.hour, fq.minute,
-                            fq.day, fq.monthname().unwrap_or(""), fq.year))
-                    ]
-                ]
-            ).width(Length::Fill),
-            padded_control(
-                column![
-                    text::body("Full Moon").width(Length::Fill),
-                    row![
-                        text::body(format!("{}", 
-                            fm.dayname().unwrap_or(""))).width(Length::Fill),
-                        text::body(format!("{:02}:{:02} \t {} {} {}", 
-                            fm.hour, fm.minute,
-                            fm.day, fm.monthname().unwrap_or(""), fm.year))
-                    ]
-                ]
-            ).width(Length::Fill),
-            padded_control(
-                column![
-                    text::body("Last Quarter").width(Length::Fill),
-                    row![
-                        text::body(format!("{}", 
-                            lq.dayname().unwrap_or(""))),
-                        text::body(format!("{:02}:{:02}",  
-                            lq.hour, lq.minute)),
-                        text::body(format!("{:>2} {:>9} {}",
-                            lq.day, lq.monthname().unwrap_or(""), lq.year))
-                    ]
-                ]
-            ).width(Length::Fill),
-            padded_control(
-                column![
-                    text::body("Next new moon").width(Length::Fill),
-                    row![
-                        text::body(format!("{}", 
-                            nnm.dayname().unwrap_or(""))).width(Length::Fill),
-                        text::body(format!("{:02}:{:02} \t {} {} {}", 
-                            nnm.hour, nnm.minute,
-                            nnm.day, nnm.monthname().unwrap_or(""), nnm.year))
-                    ]
-                ]
-            ).width(Length::Fill),
+            // padded_control(divider::horizontal::default()).padding([space_xxs, space_s]),
+            // padded_control(
+            //     container(
+            //         row![
+            //             "test",
+            //             "test",
+            //             text::body("test").align_x(Alignment::End)
+            //         ].width(Fill)
+            //     ).width(Fill)
+            // )
+            // padded_control(
+            //     row![
+            //         text::body(format!("{}", 
+            //             lnm.dayname().unwrap_or(""))),
+            //         text::body(format!("{:02}:{:02}",
+            //             lnm.hour, lnm.minute)),
+            //         text::body(format!("{} {} {}",
+            //             lnm.day, lnm.monthname().unwrap_or(""), lnm.year))
+            //     ]
+            // ).width(Length::Fill),
         ].padding([8,0]);
 
         // Set the widget content list as the popup_container for the applet
