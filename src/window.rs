@@ -1,5 +1,5 @@
 use cosmic::{
-    theme, Action, Element, Task
+    iced, theme, Action, Element, Task
 };
 use cosmic::app::Core;
 use cosmic::iced::{
@@ -63,8 +63,7 @@ impl Window {
             Phase::WaxingCrescent => &Window::iterate_icon_name(timestamp, phase, cal, "waxing-crescent-1".to_string()),
             Phase::WaxingGibbous => &Window::iterate_icon_name(timestamp, phase, cal, "waxing-gibbous-1".to_string())
         };
-        return prefix.to_owned() + phase;
-
+        prefix.to_owned() + phase
     }
 
     fn to_next_phase(timestamp: i64, phase: &Phase, cal: &MoonCalendar) -> i32 {
@@ -80,7 +79,7 @@ impl Window {
         let now = timestamp;
         let time_to = target - now;
         let dif = 7 - (time_to / DAY);
-        return dif as i32;
+        dif as i32
     }
 
     fn iterate_icon_name(timestamp: i64, phase: &Phase, cal: &MoonCalendar, icon_name: String) -> String {
@@ -94,43 +93,8 @@ impl Window {
             } else { i = 6 }
             return icon_name.replace(n, &i.to_string());
         }
-        return icon_name
+        icon_name
     }
-
-    // fn phase_icon_name(&self) -> &'static str {
-    //     let age: i32 = self.phase.age.floor() as i32;
-    //     let icon = match age{
-    //         0 => "wi-moon-new",
-    //         1 => "wi-moon-waxing-crescent-1",
-    //         2 => "wi-moon-waxing-crescent-2",
-    //         3 => "wi-moon-waxing-crescent-3",
-    //         4 => "wi-moon-waxing-crescent-4",
-    //         5..=6 => "wi-moon-waxing-crescent-5",
-    //         7 => "wi-moon-first-quarter",
-    //         8 => "wi-moon-waxing-gibbous-1",
-    //         9 => "wi-moon-waxing-gibbous-2",
-    //         10 => "wi-moon-waxing-gibbous-3",
-    //         11 => "wi-moon-waxing-gibbous-4",
-    //         12 => "wi-moon-waxing-gibbous-5",
-    //         13 => "wi-moon-waxing-gibbous-6",
-    //         14 => "wi-moon-full",
-    //         15 => "wi-moon-waning-gibbous-1",
-    //         16 => "wi-moon-waning-gibbous-2",
-    //         17 => "wi-moon-waning-gibbous-3",
-    //         18 => "wi-moon-waning-gibbous-4",
-    //         19 => "wi-moon-waning-gibbous-5",
-    //         20 => "wi-moon-waning-gibbous-6",
-    //         21 => "wi-moon-third-quarter",
-    //         22 => "wi-moon-waning-crescent-1",
-    //         23 => "wi-moon-waning-crescent-2",
-    //         24 => "wi-moon-waning-crescent-3",
-    //         25 => "wi-moon-waning-crescent-4",
-    //         26 => "wi-moon-waning-crescent-5",
-    //         27 => "wi-moon-waning-crescent-6",
-    //         _ => "wi-moon-new"
-    //     };
-    //     return icon;
-    // }
 }
 
 impl cosmic::Application for Window {
@@ -203,12 +167,20 @@ impl cosmic::Application for Window {
                 }
             }
             Message::UpdateMoonphase(_) => {
+                
                 if DEMO {
                     self.timestamp += DAY;
                     self.cal = MoonCalendar::for_timestamp(self.timestamp).expect("");
                     self.phase = MoonPhase::for_timestamp(self.timestamp).expect("");
                     
-                } else { self.phase = MoonPhase::now(); }
+                } else { 
+                    self.timestamp = Utc::now().timestamp();
+                    self.phase = MoonPhase::now(); 
+                }
+
+                if self.timestamp > self.cal.next_new_moon_utc.to_timestamp().expect("") {
+                    self.cal = MoonCalendar::for_timestamp(self.timestamp).expect("")
+                }
                 self.icon_name = Window::phase_icon_name(self.timestamp, &self.phase.phase, &self.cal);
             }
         }
@@ -216,8 +188,8 @@ impl cosmic::Application for Window {
     }
 
     fn subscription(&self) -> cosmic::iced::Subscription<Self::Message> {
-        let duration: Duration = Duration::new( if DEMO { 1 } else { 3600 }, 0);
-        return time::every(duration).map(Message::UpdateMoonphase);
+        let duration: Duration = Duration::new( if DEMO { 1 } else { 60 }, 0);
+        time::every(duration).map(Message::UpdateMoonphase)
     }
     
     /*
@@ -232,6 +204,8 @@ impl cosmic::Application for Window {
             .on_press(Message::TogglePopup)
             .into()
     }
+
+
 
     // The actual GUI window for the applet. It's a popup.
     fn view_window(&self, _id: Id) -> Element<Message> {
@@ -252,7 +226,7 @@ impl cosmic::Application for Window {
         let fm = &self.cal.full_moon_utc;
         let lq = &self.cal.last_quarter_utc;
         let nnm = &self.cal.next_new_moon_utc;
-        
+
         let content_list = column![
             padded_control(
                 row![
@@ -278,26 +252,47 @@ impl cosmic::Application for Window {
                     text::body(format!("{:.2}%", self.phase.fraction_of_lunation * 100.0))
                 ]
             ),
-            // padded_control(divider::horizontal::default()).padding([space_xxs, space_s]),
-            // padded_control(
-            //     container(
-            //         row![
-            //             "test",
-            //             "test",
-            //             text::body("test").align_x(Alignment::End)
-            //         ].width(Fill)
-            //     ).width(Fill)
-            // )
-            // padded_control(
-            //     row![
-            //         text::body(format!("{}", 
-            //             lnm.dayname().unwrap_or(""))),
-            //         text::body(format!("{:02}:{:02}",
-            //             lnm.hour, lnm.minute)),
-            //         text::body(format!("{} {} {}",
-            //             lnm.day, lnm.monthname().unwrap_or(""), lnm.year))
-            //     ]
-            // ).width(Length::Fill),
+            padded_control(divider::horizontal::default()).padding([space_xxs, space_s]),
+            padded_control(
+                row![
+                    text::body("Last new moon:").width(Fill),
+                    text::body(format!("{} {:02}:{:02} {:02}.{:02}.{}",
+                    lnm.dayname().unwrap_or(""), lnm.hour, lnm.minute,
+                    lnm.day, lnm.month, lnm.year))
+                ]
+            ),
+            padded_control(
+                row![
+                    text::body("First quarter:").width(Fill),
+                    text::body(format!("{} {:02}:{:02} {:02}.{:02}.{}",
+                    fq.dayname().unwrap_or(""), fq.hour, fq.minute,
+                    fq.day, fq.month, fq.year))
+                ]
+            ),
+            padded_control(
+                row![
+                    text::body("Full moon:").width(Fill),
+                    text::body(format!("{} {:02}:{:02} {:02}.{:02}.{}",
+                    fm.dayname().unwrap_or(""), fm.hour, fm.minute,
+                    fm.day, fm.month, fm.year))
+                ]
+            ),
+            padded_control(
+                row![
+                    text::body("Last quarter").width(Fill),
+                    text::body(format!("{} {:02}:{:02} {:02}.{:02}.{}",
+                    lq.dayname().unwrap_or(""), lq.hour, lq.minute,
+                    lq.day, lq.month, lq.year))
+                ]
+            ),
+            padded_control(
+                row![
+                    text::body("Next new moon:").width(Fill),
+                    text::body(format!("{} {:02}:{:02} {:02}.{:02}.{}",
+                    nnm.dayname().unwrap_or(""), nnm.hour, nnm.minute,
+                    nnm.day, nnm.month, nnm.year))
+                ]
+            ),
         ].padding([8,0]);
 
         // Set the widget content list as the popup_container for the applet
