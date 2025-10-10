@@ -42,8 +42,8 @@ _install_default_schema name:
 _install_desktop path:
     install -Dm0644 {{path}} {{sharedir}}/applications/{{file_name(path)}}
 
-_install_bin name:
-    install -Dm0755 {{targetdir}}/{{target}}/{{name}} {{bindir}}/{{name}}
+_install_bin:
+    install -Dm0755 {{targetdir}}/{{target}}/cosmic-applet-moonphase {{bindir}}/cosmic-applet-moonphase
 
 _install_applet id name: (_install_icons name) \
     (_install_desktop name + '/data/' + id + '.desktop') 
