@@ -6,7 +6,7 @@ edition = "2024"
 [dependencies]
 chrono = "0.4.42"
 moontool = "1.3.0"
-
+rust-i18n = "3.1.5"
 
 [dependencies.libcosmic]
 git = "https://github.com/pop-os/libcosmic"

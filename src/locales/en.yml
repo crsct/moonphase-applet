@@ -1,0 +1,15 @@
+_version: 1
+moonphase: Moonphase
+aom_message:  Age of Moon
+aom:
+  "%{day} days %{hour} hours %{minute} minutes"
+lunation: Lunation
+last-new-moon: Last new Moon
+next-new-moon: Next new Moon
+full-moon: Full Moon
+first-quarter: First Quarter
+last-quarter: Last Quarter
+waning-crescent: Waning Crescent
+waxing-crescent: Waning Crescent
+waning-gibbous: Waxing Gibbous
+waxing-gibbous: Waxing Gibbous
