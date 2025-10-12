@@ -2,11 +2,12 @@ _version: 1
 moonphase: Mondphase
 aom_message:  Mondalter
 aom: 
-  "%{days} Tage %{hour} Stunden %{minute} Minuten"
+  "%{day} Tage %{hour} Stunden %{minute} Minuten"
 lunation: Lunation
 last-new-moon: Letzter Neumond
 next-new-moon: Nächster Neumond
 full-moon: Vollmond
+new-moon: Neumond
 first-quarter: Erstes Viertel
 last-quarter: Letztes Viertel
 waning-crescent: Abnehmende Sichel
