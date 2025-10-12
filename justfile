@@ -1,27 +1,41 @@
+name := 'cosmic-applet-moonphase'
+appid := 'com.github.crsct.cosmic-applet-moonphase'
+
 rootdir := ''
 prefix := '/usr'
-clean := '0'
-debug := '0'
-vendor := '0'
-target := if debug == '1' { 'debug' } else { 'release' }
-vendor_args := if vendor == '1' { '--frozen --offline' } else { '' }
-debug_args := if debug == '1' { '' } else { '--release' }
-cargo_args := vendor_args + ' ' + debug_args
 
-targetdir := env('CARGO_TARGET_DIR', 'target')
-sharedir := rootdir + prefix + '/share'
-iconsdir := sharedir + '/icons/hicolor'
-prefixdir := prefix + '/bin'
-bindir := rootdir + prefixdir
-default-schema-target := sharedir / 'cosmic'
+base-dir := absolute_path(clean(rootdir / prefix))
 
-cosmic-applets-bin := prefixdir
+bin-src := 'target' / 'release' / name
+bin-dst := base-dir / 'bin' / name
 
-metainfo := 'com.system76.CosmicApplets.metainfo.xml'
-metainfo-src := 'data' / metainfo
-metainfo-dst := clean(rootdir / prefix) / 'share' / 'metainfo' / metainfo
+desktop := appid + '.desktop'
+desktop-src := 'resources' / desktop
+desktop-dst := clean(rootdir / prefix) / 'share' / 'applications' / desktop
 
+appdata := appid + '.metainfo.xml'
+appdata-src := 'resources' / appdata
+appdata-dst := clean(rootdir / prefix) / 'share' / 'appdata' / appdata
+
+icons-src := 'resources' / 'icons' / 'hicolor'
+icons-dst := clean(rootdir / prefix) / 'share' / 'icons' / 'hicolor'
+
+icon-svg-src := icons-src / 'scalable' / 'apps' / 'icon.svg'
+icon-svg-dst := icons-dst / 'scalable' / 'apps' / appid + '.svg'
+
+# Default recipe which runs `just build-release`
 default: build-release
+
+# Runs `cargo clean`
+clean:
+    cargo clean
+
+# Removes vendored dependencies
+clean-vendor:
+    rm -rf .cargo vendor vendor.tar
+
+# `cargo clean` and removes vendored dependencies
+clean-dist: clean clean-vendor
 
 # Compiles with debug profile
 build-debug *args:
@@ -30,27 +44,52 @@ build-debug *args:
 # Compiles with release profile
 build-release *args: (build-debug '--release' args)
 
-_link_applet name:
-    ln -sf {{cosmic-applets-bin}} {{bindir}}/{{name}}
+# Compiles release profile with vendored dependencies
+build-vendored *args: vendor-extract (build-release '--frozen --offline' args)
 
-_install_icons name:
-    find {{name}}/'data'/'icons' -type f -exec echo {} \; | rev | cut -d'/' -f-3 | rev | xargs -d '\n' -I {} install -Dm0644 {{name}}/'data'/'icons'/{} {{iconsdir}}/{}
+# Runs a clippy check
+check *args:
+    cargo clippy --all-features {{args}} -- -W clippy::pedantic
 
-_install_default_schema name:
-    find {{name}}/'data'/'default_schema' -type f -exec echo {} \; | rev | cut -d'/' -f-3 | rev | xargs -d '\n' -I {} install -Dm0644 {{name}}/'data'/'default_schema'/{} {{default-schema-target}}/{}
+# Runs a clippy check with JSON message format
+check-json: (check '--message-format=json')
 
-_install_desktop path:
-    install -Dm0644 {{path}} {{sharedir}}/applications/{{file_name(path)}}
+# Run the application for testing purposes
+run *args:
+    env RUST_BACKTRACE=full cargo run --release {{args}}
 
-_install_bin:
-    install -Dm0755 {{targetdir}}/{{target}}/cosmic-applet-moonphase {{bindir}}/cosmic-applet-moonphase
+# Installs files
+install:
+    install -Dm0755 {{bin-src}} {{bin-dst}}
+    install -Dm0644 resources/app.desktop {{desktop-dst}}
+    install -Dm0644 resources/app.metainfo.xml {{appdata-dst}}
+    install -Dm0644 {{icon-svg-src}} {{icon-svg-dst}}
 
-_install_applet id name: (_install_icons name) \
-    (_install_desktop name + '/data/' + id + '.desktop') 
+# Uninstalls installed files
+uninstall:
+    rm {{bin-dst}} {{desktop-dst}} {{icon-svg-dst}}
 
-_install_button id name: (_install_icons name) (_install_desktop name + '/data/' + id + '.desktop')
+# Vendor dependencies locally
+vendor:
+    #!/usr/bin/env bash
+    mkdir -p .cargo
+    cargo vendor --sync Cargo.toml | head -n -1 > .cargo/config.toml
+    echo 'directory = "vendor"' >> .cargo/config.toml
+    echo >> .cargo/config.toml
+    echo '[env]' >> .cargo/config.toml
+    if [ -n "${SOURCE_DATE_EPOCH}" ]
+    then
+        source_date="$(date -d "@${SOURCE_DATE_EPOCH}" "+%Y-%m-%d")"
+        echo "VERGEN_GIT_COMMIT_DATE = \"${source_date}\"" >> .cargo/config.toml
+    fi
+    if [ -n "${SOURCE_GIT_HASH}" ]
+    then
+        echo "VERGEN_GIT_SHA = \"${SOURCE_GIT_HASH}\"" >> .cargo/config.toml
+    fi
+    tar pcf vendor.tar .cargo vendor
+    rm -rf .cargo vendor
 
-_install_metainfo:
-    install -Dm0644 {{metainfo-src}} {{metainfo-dst}}
-
-install: (_install_applet 'com.github.crsct.CosmicAppletMoonphase' '.')
+# Extracts vendored dependencies
+vendor-extract:
+    rm -rf vendor
+    tar pxf vendor.tar
