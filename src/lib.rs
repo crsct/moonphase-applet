@@ -1,5 +1,5 @@
 use cosmic::{
-    iced, theme, Action, Element, Task
+    theme, Action, Element, Task
 };
 use cosmic::app::Core;
 use cosmic::iced::{
@@ -9,8 +9,9 @@ use cosmic::iced::{
 };
 use cosmic::iced::time::{self, Instant};
 use std::time::{Duration};
+use std::cmp::{max, min};
 use cosmic::iced_widget::{column, row};
-use cosmic::widget::{container, divider, text};
+use cosmic::widget::{divider, text};
 use cosmic::applet::padded_control;
 use cosmic::cosmic_theme::Spacing;
 use cosmic::iced::platform_specific::shell::commands::popup::{destroy_popup, get_popup};
@@ -19,14 +20,6 @@ use chrono::Utc;
 use rust_i18n::t;
 
 rust_i18n::i18n!("src/locales", fallback = "en");
-
-
-
-macro_rules! EPL {
-    ($x:expr) => {
-        if $x == 1 { "" } else { "s" }
-    };
-}
 
 pub fn run() -> cosmic::iced::Result {
     // localize::localize();
@@ -44,7 +37,7 @@ use moontool::moon::{
 // use crate::localize::localize;
 
 // I
-const ID: &str = "com.github.crsct.CosmicAppletMoonphase";
+const ID: &str = "com.github.crsct.cosmic-applet-moonphase";
 const DAY: i64 = 86400;
 const DEMO: bool = false;
 
@@ -83,19 +76,23 @@ impl Moonphase {
     fn phase_icon_name(timestamp: i64, phase: &Phase, cal: &MoonCalendar) -> String {
         let prefix = "wi-moon-";
         let phase = match phase {
-            Phase::NewMoon => "new",
-            Phase::FirstQuarter => "first-quarter",
-            Phase::LastQuarter => "third-quarter",
-            Phase::FullMoon => "full-moon",
-            Phase::WaningCrescent => &Moonphase::iterate_icon_name(timestamp, phase, cal, "waning-crescent-1".to_string()),
-            Phase::WaningGibbous => &Moonphase::iterate_icon_name(timestamp, phase, cal, "waning-gibbous-1".to_string()),
-            Phase::WaxingCrescent => &Moonphase::iterate_icon_name(timestamp, phase, cal, "waxing-crescent-1".to_string()),
-            Phase::WaxingGibbous => &Moonphase::iterate_icon_name(timestamp, phase, cal, "waxing-gibbous-1".to_string())
+            Phase::NewMoon          => "new",
+            Phase::FirstQuarter     => "first-quarter",
+            Phase::LastQuarter      => "third-quarter",
+            Phase::FullMoon         => "full-moon",
+            Phase::WaningCrescent   => &("waning-crescent-".to_owned() + &Moonphase::iterate_icon_name(timestamp, phase, cal)),
+            Phase::WaningGibbous    => &("waning-gibbous-".to_owned() + &Moonphase::iterate_icon_name(timestamp, phase, cal)),
+            Phase::WaxingCrescent   => &("waxing-crescent-".to_owned() + &Moonphase::iterate_icon_name(timestamp, phase, cal)),
+            Phase::WaxingGibbous    => &("waxing-gibbous-".to_owned() + &Moonphase::iterate_icon_name(timestamp, phase, cal))
         };
-        prefix.to_owned() + phase
+
+        let icon = prefix.to_owned() + phase;
+
+        println!("{}", icon);
+        icon
     }
 
-    fn to_next_phase(timestamp: i64, phase: &Phase, cal: &MoonCalendar) -> i32 {
+    fn iterate_icon_name(timestamp: i64, phase: &Phase, cal: &MoonCalendar) -> String {
         let target = match phase {
             Phase::WaxingCrescent => cal.first_quarter_utc.to_timestamp().expect(""),
             Phase::WaxingGibbous => cal.full_moon_utc.to_timestamp().expect(""),
@@ -104,25 +101,8 @@ impl Moonphase {
             _ => cal.first_quarter_utc.to_timestamp().expect("")
         };
 
-        // let now = Utc::now().timestamp() as f64;
-        let now = timestamp;
-        let time_to = target - now;
-        let dif = 7 - (time_to / DAY);
-        dif as i32
-    }
-
-    fn iterate_icon_name(timestamp: i64, phase: &Phase, cal: &MoonCalendar, icon_name: String) -> String {
-        let vec: Vec<&str> = icon_name.matches(char::is_numeric).collect();
-        let mut i;
-        if let Some(n) = vec.get(0) {
-            i = n.parse().unwrap();
-            if i < 6 {
-                i = Moonphase::to_next_phase(timestamp, phase, cal);
-                if i > 6 { i = 6 }
-            } else { i = 6 }
-            return icon_name.replace(n, &i.to_string());
-        }
-        icon_name
+        let days_to: i64 = max(min((target - timestamp) / DAY, 6), 1);
+        ((6 - days_to) + 1).to_string()
     }
 }
 
@@ -199,13 +179,9 @@ impl cosmic::Application for Moonphase {
                 
                 if DEMO {
                     self.timestamp += DAY;
-                    self.cal = MoonCalendar::for_timestamp(self.timestamp).expect("");
-                    self.phase = MoonPhase::for_timestamp(self.timestamp).expect("");
-                    
-                } else { 
-                    self.timestamp = Utc::now().timestamp();
-                    self.phase = MoonPhase::now(); 
-                }
+                } else { self.timestamp = Utc::now().timestamp(); }
+                
+                self.phase = MoonPhase::for_timestamp(self.timestamp).expect("Each timestamp should have a phase"); 
 
                 if self.timestamp > self.cal.next_new_moon_utc.to_timestamp().expect("") {
                     self.cal = MoonCalendar::for_timestamp(self.timestamp).expect("")
@@ -217,7 +193,9 @@ impl cosmic::Application for Moonphase {
     }
 
     fn subscription(&self) -> cosmic::iced::Subscription<Self::Message> {
-        let duration: Duration = Duration::new( if DEMO { 1 } else { 60 }, 0);
+        let duration: Duration = if DEMO { 
+            Duration::new(0,250_000_000)
+        } else { Duration::new(60, 0) };
         time::every(duration).map(Message::UpdateMoonphase)
     }
     
