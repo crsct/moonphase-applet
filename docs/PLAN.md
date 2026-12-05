@@ -35,21 +35,27 @@ Status of the applet when this plan was written (libcosmic `a929829`, Oct 2025):
 - Five copy-pasted date rows; a `DEMO` compile-time const; unused `VERSION`/`space_xxxs`; clippy warnings.
 - All logic lives inside the `Application` impl, so none of it is testable. There are 0 tests.
 
-## Iterations (one commit each, each builds and passes tests)
+## Iterations (one commit each; each builds and passes `nix flake check`)
 
-1. **Nix**: flake with `devShells.default`, `packages.default` (`buildRustPackage` + `libcosmicAppHook`),
-   `checks`, overlay, `.envrc`. ✅
-2. **Tests first**: extract a pure `moon` module (icon index from lunation fraction, age breakdown,
-   calendar refresh rule, local time conversion, locale detection) and write its tests against
-   known astronomical dates *before* rewiring the app. These tests pin down the bugs listed above.
-3. **Refactor the app onto the module**: precomputed view model per tick, no per-frame formatting,
-   table-driven popup rows, runtime demo mode (`MOONPHASE_DEMO=1`), clippy-clean.
-4. **COSMIC theme**: embed the phase icons in the binary as symbolic handles (recoloured by the
-   panel theme, no install step needed), enable `dbus-config`, show a panel tooltip.
-5. **Locale**: detect the system locale, plural-aware strings, a test that every locale has every key.
-6. **Install**: fix the desktop entry, metainfo path, justfile install/uninstall. Then rewrite the
-   README with Nix (flake / NixOS / home-manager) and `just` instructions and the icon attribution.
-7. **(Optional) libcosmic bump** to current upstream, if it builds cleanly, as a separate commit you can drop.
+1. ✅ **Nix**: flake with dev shell, package (`buildRustPackage` + `libcosmicAppHook`), checks, overlay, `.envrc`.
+2. ✅ **Tests first**: pure `moon` module with tests against published phases. Found one more bug:
+   moontool's age/fraction use a mean month (age read 29d 12h at the true new moon). Now derived
+   from the true lunation.
+3. ✅ **App refactor** onto the module: per-tick view model, local time, runtime demo mode, clippy clean.
+4. ✅ **Theme**: embedded symbolic phase icons tinted by the panel theme, `dbus-config`, tooltip.
+5. ✅ **Locale**: system locale detection, plurals, localised dates, key-completeness test;
+   `build.rs` so translation edits trigger a rebuild.
+6. ✅ **Install**: applet desktop entry, metainfo, justfile, absolute Exec in Nix, README.
+7. ✅ **libcosmic bump** (needed moontool 1.4), then transparent applet `style()` and
+   `app_popup` as in upstream's example. Revert these two commits to go back to the old pin.
+
+## Still open
+- Verify on a live panel: icon tint in light/dark and with a translucent panel, popup position on
+  each panel edge, and `just demo` to watch all 28 steps.
+- Add a LICENSE file (metainfo says GPL-3.0-or-later; the icons are OFL-1.1).
+- Respect COSMIC's 24h/12h setting (`com.system76.CosmicAppletTime`, `military_time`) instead
+  of the per-language date format.
+- CI (e.g. a GitHub Action running `nix flake check`).
 
 ## Out of scope for now (from notes.md)
 - Sun calendar (solstices/equinoxes), full moon names, alternative icon sets.
