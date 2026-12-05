@@ -87,6 +87,10 @@ Translations live in `src/locales/*.yml`. A test checks that every locale has ev
 
 See [docs/PLAN.md](docs/PLAN.md) for the refactor plan and open ideas.
 
+## License
+
+GPL-3.0-or-later, see [LICENSE](LICENSE). The bundled phase icons are under the SIL OFL 1.1.
+
 ## Credits
 
 - Phase icons: [Weather Icons](https://github.com/erikflowers/weather-icons) by Erik Flowers,

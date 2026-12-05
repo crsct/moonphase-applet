@@ -52,7 +52,7 @@ Status of the applet when this plan was written (libcosmic `a929829`, Oct 2025):
 ## Still open
 - Verify on a live panel: icon tint in light/dark and with a translucent panel, popup position on
   each panel edge, and `just demo` to watch all 28 steps.
-- Add a LICENSE file (metainfo says GPL-3.0-or-later; the icons are OFL-1.1).
+- ~~Add a LICENSE file~~ done (GPL-3.0-or-later; the icons stay OFL-1.1).
 - Respect COSMIC's 24h/12h setting (`com.system76.CosmicAppletTime`, `military_time`) instead
   of the per-language date format.
 - CI (e.g. a GitHub Action running `nix flake check`).
