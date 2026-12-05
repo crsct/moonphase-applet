@@ -36,7 +36,8 @@ ln -sf ~/.nix-profile/share/applications/com.github.crsct.cosmic-applet-moonphas
        ~/.local/share/applications/
 ```
 
-To update, run `nix profile upgrade moonphase-applet` and restart the panel (or log out and in again).
+To update, run `nix profile upgrade <name>` (the name is shown by `nix profile list`), then log
+out and back in so the panel restarts the applet.
 
 ### From source
 
