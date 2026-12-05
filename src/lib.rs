@@ -1,3 +1,5 @@
+pub mod moon;
+
 use cosmic::{
     theme, Action, Element, Task
 };
