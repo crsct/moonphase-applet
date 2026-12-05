@@ -8,11 +8,12 @@ use cosmic::iced::platform_specific::shell::commands::popup::{destroy_popup, get
 use cosmic::iced::time;
 use cosmic::iced::{Length, Limits, Subscription, window::Id};
 use cosmic::iced_widget::{column, row};
-use cosmic::widget::{divider, text};
+use cosmic::surface;
+use cosmic::widget::{divider, icon, text};
 use cosmic::{Action, Element, Task, theme};
 use rust_i18n::t;
 
-use crate::moon::{Event, MoonState, SECONDS_PER_DAY, phase_key};
+use crate::moon::{Event, ICON_SVGS, MoonState, SECONDS_PER_DAY, icon_index, phase_key};
 
 pub const APP_ID: &str = "com.github.crsct.cosmic-applet-moonphase";
 
@@ -28,6 +29,28 @@ pub struct Moonphase {
     demo: bool,
     state: MoonState,
     view: PopupText,
+    icon: IconCache,
+}
+
+/// The panel icon handle, rebuilt only when the phase step changes (about once a day).
+struct IconCache {
+    index: usize,
+    handle: icon::Handle,
+}
+
+impl IconCache {
+    fn new(index: usize) -> Self {
+        // Symbolic: libcosmic tints it with the panel's foreground colour, so it follows
+        // the COSMIC theme (light/dark, custom themes) live.
+        let handle = icon::from_svg_bytes(ICON_SVGS[index]).symbolic(true);
+        Self { index, handle }
+    }
+
+    fn update(&mut self, index: usize) {
+        if index != self.index {
+            *self = Self::new(index);
+        }
+    }
 }
 
 #[derive(Clone, Debug)]
@@ -35,12 +58,14 @@ pub enum Message {
     TogglePopup,
     PopupClosed(Id),
     Tick,
+    Surface(surface::Action),
 }
 
 /// Popup strings, formatted once per tick instead of on every redraw.
 #[derive(Default)]
 struct PopupText {
     phase: String,
+    tooltip: String,
     age: String,
     lunation: String,
     illumination: String,
@@ -50,8 +75,12 @@ struct PopupText {
 impl PopupText {
     fn new(state: &MoonState) -> Self {
         let date_format = t!("date-format");
+        let phase = t!(phase_key(state.phase)).into_owned();
+        let illumination = format!("{:.0} %", state.fraction_illuminated * 100.0);
         Self {
-            phase: t!(phase_key(state.phase)).into_owned(),
+            tooltip: format!("{phase} · {illumination}"),
+            phase,
+            illumination,
             age: t!(
                 "aom",
                 day = state.age.days,
@@ -60,7 +89,6 @@ impl PopupText {
             )
             .into_owned(),
             lunation: format!("{:.1} %", state.fraction_of_lunation * 100.0),
-            illumination: format!("{:.0} %", state.fraction_illuminated * 100.0),
             events: Event::ALL
                 .iter()
                 .map(|&event| {
@@ -83,6 +111,8 @@ impl Moonphase {
     fn refresh(&mut self, timestamp: i64) {
         self.state.advance(timestamp);
         self.view = PopupText::new(&self.state);
+        self.icon
+            .update(icon_index(self.state.fraction_of_lunation));
     }
 }
 
@@ -114,7 +144,9 @@ impl cosmic::Application for Moonphase {
     fn init(core: Core, _flags: Self::Flags) -> (Self, Task<Action<Self::Message>>) {
         let state = MoonState::at(Utc::now().timestamp());
         let view = PopupText::new(&state);
+        let icon = IconCache::new(icon_index(state.fraction_of_lunation));
         let app = Moonphase {
+            icon,
             core,
             popup: None,
             demo: std::env::var_os("MOONPHASE_DEMO").is_some_and(|v| v != "0"),
@@ -163,6 +195,11 @@ impl cosmic::Application for Moonphase {
                 };
                 self.refresh(now);
             }
+            Message::Surface(action) => {
+                return cosmic::task::message(cosmic::Action::Cosmic(
+                    cosmic::app::Action::Surface(action),
+                ));
+            }
         }
         Task::none()
     }
@@ -172,10 +209,20 @@ impl cosmic::Application for Moonphase {
     }
 
     fn view(&self) -> Element<'_, Message> {
+        let button = self
+            .core
+            .applet
+            .icon_button_from_handle(self.icon.handle.clone())
+            .on_press(Message::TogglePopup);
         self.core
             .applet
-            .icon_button(self.state.icon_name())
-            .on_press(Message::TogglePopup)
+            .applet_tooltip(
+                button,
+                self.view.tooltip.clone(),
+                self.popup.is_some(),
+                Message::Surface,
+                None,
+            )
             .into()
     }
 

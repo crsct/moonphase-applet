@@ -8,8 +8,20 @@ pub const SECONDS_PER_DAY: i64 = 86_400;
 /// Unix epoch expressed as a Julian date.
 const UNIX_EPOCH_JD: f64 = 2_440_587.5;
 
-/// Phase icons in lunation order: one per ~1.05 days, starting at new moon.
-pub const ICON_NAMES: [&str; 28] = [
+/// Declares the phase icons once: their names and their SVG data embedded in the binary,
+/// so the applet needs no icon installation and can tint them with the panel theme.
+macro_rules! phase_icons {
+    ($($name:literal),* $(,)?) => {
+        /// Phase icons in lunation order: one per ~1.05 days, starting at new moon.
+        pub const ICON_NAMES: [&str; 28] = [$($name),*];
+        /// SVG data for [`ICON_NAMES`], same order.
+        pub static ICON_SVGS: [&[u8]; 28] = [
+            $(include_bytes!(concat!("../resources/icons/phases/", $name, ".svg"))),*
+        ];
+    };
+}
+
+phase_icons![
     "wi-moon-new",
     "wi-moon-waxing-crescent-1",
     "wi-moon-waxing-crescent-2",
@@ -342,13 +354,13 @@ mod tests {
     }
 
     #[test]
-    fn every_icon_name_has_an_svg() {
-        for name in ICON_NAMES {
-            let path = format!(
-                "{}/resources/icons/hicolor/{name}.svg",
-                env!("CARGO_MANIFEST_DIR")
+    fn every_icon_is_an_svg() {
+        for (name, svg) in ICON_NAMES.iter().zip(ICON_SVGS) {
+            let svg = std::str::from_utf8(svg).unwrap();
+            assert!(
+                svg.contains("<svg") && svg.contains("<path"),
+                "{name} is not an SVG"
             );
-            assert!(std::path::Path::new(&path).exists(), "missing {path}");
         }
     }
 

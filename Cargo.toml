@@ -11,4 +11,4 @@ rust-i18n = "3.1.5"
 [dependencies.libcosmic]
 git = "https://github.com/pop-os/libcosmic"
 default-features = false
-features = ["applet", "tokio", "wayland"]
+features = ["applet", "dbus-config", "tokio", "wayland"]
