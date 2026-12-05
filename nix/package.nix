@@ -27,7 +27,7 @@ rustPlatform.buildRustPackage {
   };
 
   # Update after changing Cargo.lock: set to lib.fakeHash, run `nix build`, copy the "got:" hash.
-  cargoHash = "sha256-BvoY2Dp3+OI0AAJCN0svRFZAVEcI9oH6NNPcLWXoSpk=";
+  cargoHash = "sha256-AaOUlkowR+bkkKua+nImE1S2EIQxDhBOIE0i9P6CiBs=";
 
   # libcosmicAppHook links the libraries libcosmic/iced dlopen (EGL, xkbcommon, wayland, ...)
   # and wraps the binary with XDG_DATA_DIRS fallbacks for COSMIC themes and icons.

@@ -6,8 +6,8 @@ use cosmic::app::Core;
 use cosmic::applet::padded_control;
 use cosmic::iced::platform_specific::shell::commands::popup::{destroy_popup, get_popup};
 use cosmic::iced::time;
+use cosmic::iced::widget::{column, row};
 use cosmic::iced::{Length, Limits, Subscription, window::Id};
-use cosmic::iced_widget::{column, row};
 use cosmic::surface;
 use cosmic::widget::{divider, icon, text};
 use cosmic::{Action, Element, Task, theme};
@@ -59,7 +59,7 @@ pub enum Message {
     TogglePopup,
     PopupClosed(Id),
     Tick,
-    Surface(surface::Action),
+    Surface(surface::Action<Message>),
 }
 
 /// Popup strings, formatted once per tick instead of on every redraw.
@@ -193,9 +193,7 @@ impl cosmic::Application for Moonphase {
                 self.refresh(now);
             }
             Message::Surface(action) => {
-                return cosmic::task::message(cosmic::Action::Cosmic(
-                    cosmic::app::Action::Surface(action),
-                ));
+                return cosmic::task::message(cosmic::action::surface(action));
             }
         }
         Task::none()
