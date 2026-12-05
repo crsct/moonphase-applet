@@ -4,11 +4,11 @@ use std::time::Duration;
 use chrono::{Local, Utc};
 use cosmic::app::Core;
 use cosmic::applet::padded_control;
-use cosmic::iced::platform_specific::shell::commands::popup::{destroy_popup, get_popup};
 use cosmic::iced::time;
 use cosmic::iced::widget::{column, row};
-use cosmic::iced::{Length, Limits, Subscription, window::Id};
+use cosmic::iced::{Length, Limits, Rectangle, Subscription, window::Id};
 use cosmic::surface;
+use cosmic::surface::action::{app_popup, destroy_popup};
 use cosmic::widget::{divider, icon, text};
 use cosmic::{Action, Element, Task, theme};
 use rust_i18n::t;
@@ -56,7 +56,6 @@ impl IconCache {
 
 #[derive(Clone, Debug)]
 pub enum Message {
-    TogglePopup,
     PopupClosed(Id),
     Tick,
     Surface(surface::Action<Message>),
@@ -159,26 +158,6 @@ impl cosmic::Application for Moonphase {
 
     fn update(&mut self, message: Message) -> Task<Action<Self::Message>> {
         match message {
-            Message::TogglePopup => {
-                if let Some(popup_id) = self.popup.take() {
-                    return destroy_popup(popup_id);
-                }
-                let Some(main_id) = self.core.main_window_id() else {
-                    return Task::none();
-                };
-                let new_id = Id::unique();
-                self.popup = Some(new_id);
-                let mut popup_settings = self
-                    .core
-                    .applet
-                    .get_popup_settings(main_id, new_id, None, None, None);
-                popup_settings.positioner.size_limits = Limits::NONE
-                    .min_width(300.0)
-                    .max_width(500.0)
-                    .min_height(200.0)
-                    .max_height(1080.0);
-                return get_popup(popup_settings);
-            }
             Message::PopupClosed(id) => {
                 if self.popup == Some(id) {
                     self.popup = None;
@@ -204,11 +183,49 @@ impl cosmic::Application for Moonphase {
     }
 
     fn view(&self) -> Element<'_, Message> {
+        let popup = self.popup;
         let button = self
             .core
             .applet
             .icon_button_from_handle(self.icon.handle.clone())
-            .on_press(Message::TogglePopup);
+            .on_press_with_rectangle(move |offset, bounds| {
+                Message::Surface(match popup {
+                    Some(id) => destroy_popup(id),
+                    None => app_popup::<Moonphase>(
+                        |_| Default::default(),
+                        move |app: &mut Moonphase| {
+                            let id = Id::unique();
+                            app.popup = Some(id);
+                            let mut settings = app.core.applet.get_popup_settings(
+                                app.core.main_window_id().unwrap_or(Id::RESERVED),
+                                id,
+                                None,
+                                None,
+                                None,
+                            );
+                            // Anchor the popup to the button that opened it.
+                            #[allow(clippy::cast_possible_truncation)]
+                            {
+                                settings.positioner.anchor_rect = Rectangle {
+                                    x: (bounds.x - offset.x) as i32,
+                                    y: (bounds.y - offset.y) as i32,
+                                    width: bounds.width as i32,
+                                    height: bounds.height as i32,
+                                };
+                            }
+                            settings.positioner.size_limits = Limits::NONE
+                                .min_width(300.0)
+                                .max_width(500.0)
+                                .min_height(200.0)
+                                .max_height(1080.0);
+                            settings
+                        },
+                        Some(Box::new(|app: &Moonphase| {
+                            app.popup_content().map(cosmic::Action::App)
+                        })),
+                    ),
+                })
+            });
         self.core
             .applet
             .applet_tooltip(
@@ -222,6 +239,18 @@ impl cosmic::Application for Moonphase {
     }
 
     fn view_window(&self, _id: Id) -> Element<'_, Message> {
+        self.popup_content()
+    }
+
+    /// Transparent applet surface with the panel's text/icon colours, so the applet
+    /// blends into the panel instead of painting the app background behind the icon.
+    fn style(&self) -> Option<cosmic::iced::theme::Style> {
+        Some(cosmic::applet::style())
+    }
+}
+
+impl Moonphase {
+    fn popup_content(&self) -> Element<'_, Message> {
         let spacing = theme::active().cosmic().spacing;
         let v = &self.view;
 
