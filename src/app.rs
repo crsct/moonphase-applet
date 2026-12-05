@@ -27,6 +27,7 @@ pub struct Moonphase {
     core: Core,
     popup: Option<Id>,
     demo: bool,
+    date_locale: chrono::Locale,
     state: MoonState,
     view: PopupText,
     icon: IconCache,
@@ -73,7 +74,7 @@ struct PopupText {
 }
 
 impl PopupText {
-    fn new(state: &MoonState) -> Self {
+    fn new(state: &MoonState, date_locale: chrono::Locale) -> Self {
         let date_format = t!("date-format");
         let phase = t!(phase_key(state.phase)).into_owned();
         let illumination = format!("{:.0} %", state.fraction_illuminated * 100.0);
@@ -81,13 +82,7 @@ impl PopupText {
             tooltip: format!("{phase} · {illumination}"),
             phase,
             illumination,
-            age: t!(
-                "aom",
-                day = state.age.days,
-                hour = state.age.hours,
-                minute = state.age.minutes
-            )
-            .into_owned(),
+            age: crate::locale::format_age(state.age),
             lunation: format!("{:.1} %", state.fraction_of_lunation * 100.0),
             events: Event::ALL
                 .iter()
@@ -98,7 +93,7 @@ impl PopupText {
                             state.lunation.get(event),
                             &Local,
                             &date_format,
-                            chrono::Locale::POSIX,
+                            date_locale,
                         ),
                     )
                 })
@@ -110,7 +105,7 @@ impl PopupText {
 impl Moonphase {
     fn refresh(&mut self, timestamp: i64) {
         self.state.advance(timestamp);
-        self.view = PopupText::new(&self.state);
+        self.view = PopupText::new(&self.state, self.date_locale);
         self.icon
             .update(icon_index(self.state.fraction_of_lunation));
     }
@@ -142,14 +137,16 @@ impl cosmic::Application for Moonphase {
     }
 
     fn init(core: Core, _flags: Self::Flags) -> (Self, Task<Action<Self::Message>>) {
+        let date_locale = crate::locale::init();
         let state = MoonState::at(Utc::now().timestamp());
-        let view = PopupText::new(&state);
+        let view = PopupText::new(&state, date_locale);
         let icon = IconCache::new(icon_index(state.fraction_of_lunation));
         let app = Moonphase {
             icon,
             core,
             popup: None,
             demo: std::env::var_os("MOONPHASE_DEMO").is_some_and(|v| v != "0"),
+            date_locale,
             state,
             view,
         };

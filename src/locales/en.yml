@@ -1,18 +1,26 @@
 _version: 1
-moonphase: Moonphase
-aom_message:  Age of Moon
-aom:
-  "%{day} days %{hour} hours %{minute} minutes"
+moonphase: Moon phase
+aom_message: Age of the moon
 lunation: Lunation
-last-new-moon: Last new Moon
-next-new-moon: Next new Moon
-full-moon: Full Moon
-new-moon: New Moon
-first-quarter: First Quarter
-last-quarter: Last Quarter
-waning-crescent: Waning Crescent
-waxing-crescent: Waxing Crescent
-waning-gibbous: Waning Gibbous
-waxing-gibbous: Waxing Gibbous
 illumination: Illumination
-date-format: "%a %d.%m.%Y %H:%M"
+# chrono format string: https://docs.rs/chrono/latest/chrono/format/strftime/
+date-format: "%a, %b %-d %Y %H:%M"
+day:
+  one: "%{count} day"
+  other: "%{count} days"
+hour:
+  one: "%{count} hour"
+  other: "%{count} hours"
+minute:
+  one: "%{count} minute"
+  other: "%{count} minutes"
+last-new-moon: Last new moon
+next-new-moon: Next new moon
+new-moon: New moon
+waxing-crescent: Waxing crescent
+first-quarter: First quarter
+waxing-gibbous: Waxing gibbous
+full-moon: Full moon
+waning-gibbous: Waning gibbous
+last-quarter: Last quarter
+waning-crescent: Waning crescent

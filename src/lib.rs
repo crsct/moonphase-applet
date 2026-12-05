@@ -1,4 +1,5 @@
 pub mod app;
+pub mod locale;
 pub mod moon;
 
 rust_i18n::i18n!("src/locales", fallback = "en");

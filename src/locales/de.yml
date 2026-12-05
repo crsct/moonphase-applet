@@ -1,18 +1,26 @@
 _version: 1
 moonphase: Mondphase
-aom_message:  Mondalter
-aom: 
-  "%{day} Tage %{hour} Stunden %{minute} Minuten"
+aom_message: Mondalter
 lunation: Lunation
+illumination: Beleuchtung
+# chrono-Formatstring: https://docs.rs/chrono/latest/chrono/format/strftime/
+date-format: "%a, %d.%m.%Y %H:%M"
+day:
+  one: "%{count} Tag"
+  other: "%{count} Tage"
+hour:
+  one: "%{count} Stunde"
+  other: "%{count} Stunden"
+minute:
+  one: "%{count} Minute"
+  other: "%{count} Minuten"
 last-new-moon: Letzter Neumond
 next-new-moon: Nächster Neumond
-full-moon: Vollmond
 new-moon: Neumond
+waxing-crescent: Zunehmende Sichel
 first-quarter: Erstes Viertel
+waxing-gibbous: Zunehmender Dreiviertelmond
+full-moon: Vollmond
+waning-gibbous: Abnehmender Dreiviertelmond
 last-quarter: Letztes Viertel
 waning-crescent: Abnehmende Sichel
-waxing-crescent: Zunehmende Sichel
-waning-gibbous: Abnehmender Gibbous
-waxing-gibbous: Zunehmender Gibbous
-illumination: Beleuchtung
-date-format: "%a %d.%m.%Y %H:%M"
