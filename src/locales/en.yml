@@ -14,3 +14,5 @@ waning-crescent: Waning Crescent
 waxing-crescent: Waxing Crescent
 waning-gibbous: Waning Gibbous
 waxing-gibbous: Waxing Gibbous
+illumination: Illumination
+date-format: "%a %d.%m.%Y %H:%M"
