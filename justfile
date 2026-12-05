@@ -1,27 +1,28 @@
 name := 'cosmic-applet-moonphase'
 appid := 'com.github.crsct.cosmic-applet-moonphase'
 
+# Install root (for packaging, e.g. `just rootdir=$pkgdir prefix=/usr install`).
 rootdir := ''
-prefix := '/usr'
+# /usr/local for manual installs; distro packages and the Nix flake set their own prefix.
+prefix := '/usr/local'
 
 base-dir := absolute_path(clean(rootdir / prefix))
+share-dir := base-dir / 'share'
 
 bin-src := 'target' / 'release' / name
 bin-dst := base-dir / 'bin' / name
 
 desktop := appid + '.desktop'
 desktop-src := 'resources' / desktop
-desktop-dst := clean(rootdir / prefix) / 'share' / 'applications' / desktop
+desktop-dst := share-dir / 'applications' / desktop
 
-appdata := appid + '.metainfo.xml'
-appdata-src := 'resources' / appdata
-appdata-dst := clean(rootdir / prefix) / 'share' / 'appdata' / appdata
+metainfo := appid + '.metainfo.xml'
+metainfo-src := 'resources' / metainfo
+metainfo-dst := share-dir / 'metainfo' / metainfo
 
-icons-src := 'resources' / 'icons' / 'hicolor'
-icons-dst := clean(rootdir / prefix) / 'share' / 'icons' / 'hicolor'
-
-icon-svg-src := icons-src / 'scalable' / 'apps' / 'icon.svg'
-icon-svg-dst := icons-dst / 'scalable' / 'apps' / appid + '.svg'
+icon := 'icons' / 'hicolor' / 'scalable' / 'apps' / appid + '.svg'
+icon-src := 'resources' / icon
+icon-dst := share-dir / icon
 
 # Default recipe which runs `just build-release`
 default: build-release
@@ -30,13 +31,6 @@ default: build-release
 clean:
     cargo clean
 
-# Removes vendored dependencies
-clean-vendor:
-    rm -rf .cargo vendor vendor.tar
-
-# `cargo clean` and removes vendored dependencies
-clean-dist: clean clean-vendor
-
 # Compiles with debug profile
 build-debug *args:
     cargo build {{args}}
@@ -44,52 +38,42 @@ build-debug *args:
 # Compiles with release profile
 build-release *args: (build-debug '--release' args)
 
-# Compiles release profile with vendored dependencies
-build-vendored *args: vendor-extract (build-release '--frozen --offline' args)
+# Runs the unit tests
+test *args:
+    cargo test {{args}}
 
 # Runs a clippy check
 check *args:
-    cargo clippy --all-features {{args}} -- -W clippy::pedantic
+    cargo clippy --all-targets {{args}} -- -W clippy::pedantic
 
-# Runs a clippy check with JSON message format
-check-json: (check '--message-format=json')
-
-# Run the application for testing purposes
+# Runs the applet outside the panel; `just demo` fast-forwards through a lunation
 run *args:
     env RUST_BACKTRACE=full cargo run --release {{args}}
 
-# Installs files
+demo *args:
+    env MOONPHASE_DEMO=1 RUST_BACKTRACE=full cargo run --release {{args}}
+
+# Installs files (the phase icons are embedded in the binary)
 install:
     install -Dm0755 {{bin-src}} {{bin-dst}}
-    install -Dm0644 resources/app.desktop {{desktop-dst}}
-    install -Dm0644 resources/app.metainfo.xml {{appdata-dst}}
-    install -Dm0644 {{icon-svg-src}} {{icon-svg-dst}}
+    install -Dm0644 {{desktop-src}} {{desktop-dst}}
+    install -Dm0644 {{metainfo-src}} {{metainfo-dst}}
+    install -Dm0644 {{icon-src}} {{icon-dst}}
 
 # Uninstalls installed files
 uninstall:
-    rm {{bin-dst}} {{desktop-dst}} {{icon-svg-dst}}
+    rm -f {{bin-dst}} {{desktop-dst}} {{metainfo-dst}} {{icon-dst}}
 
-# Vendor dependencies locally
-vendor:
+# Updates cargoHash in nix/package.nix after Cargo.lock changed
+nix-hash:
     #!/usr/bin/env bash
-    mkdir -p .cargo
-    cargo vendor --sync Cargo.toml | head -n -1 > .cargo/config.toml
-    echo 'directory = "vendor"' >> .cargo/config.toml
-    echo >> .cargo/config.toml
-    echo '[env]' >> .cargo/config.toml
-    if [ -n "${SOURCE_DATE_EPOCH}" ]
-    then
-        source_date="$(date -d "@${SOURCE_DATE_EPOCH}" "+%Y-%m-%d")"
-        echo "VERGEN_GIT_COMMIT_DATE = \"${source_date}\"" >> .cargo/config.toml
+    set -euo pipefail
+    sed -i 's|cargoHash = "[^"]*";|cargoHash = lib.fakeHash;|' nix/package.nix
+    hash=$(nix build .#default.cargoDeps --no-link 2>&1 | grep -oP 'got:\s+\Ksha256-\S+' || true)
+    if [ -z "$hash" ]; then
+        git checkout -- nix/package.nix
+        echo "could not determine hash (see nix build .#default.cargoDeps)" >&2
+        exit 1
     fi
-    if [ -n "${SOURCE_GIT_HASH}" ]
-    then
-        echo "VERGEN_GIT_SHA = \"${SOURCE_GIT_HASH}\"" >> .cargo/config.toml
-    fi
-    tar pcf vendor.tar .cargo vendor
-    rm -rf .cargo vendor
-
-# Extracts vendored dependencies
-vendor-extract:
-    rm -rf vendor
-    tar pxf vendor.tar
+    sed -i "s|cargoHash = lib.fakeHash;|cargoHash = \"$hash\";|" nix/package.nix
+    echo "cargoHash = $hash"

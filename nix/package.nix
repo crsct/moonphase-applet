@@ -53,6 +53,13 @@ rustPlatform.buildRustPackage {
     "target/${stdenv.hostPlatform.rust.cargoShortTarget}/release/cosmic-applet-moonphase"
   ];
 
+  # Absolute Exec path: the applet starts even when the panel's PATH doesn't include
+  # the Nix profile (e.g. Nix on a non-NixOS distribution).
+  postInstall = ''
+    substituteInPlace $out/share/applications/*.desktop \
+      --replace-fail "Exec=cosmic-applet-moonphase" "Exec=$out/bin/cosmic-applet-moonphase"
+  '';
+
   meta = {
     description = "Moonphase applet for the COSMIC desktop";
     homepage = "https://github.com/crsct/moonphase-applet";

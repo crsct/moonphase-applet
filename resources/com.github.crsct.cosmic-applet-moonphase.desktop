@@ -1,0 +1,16 @@
+[Desktop Entry]
+Name=Moon Phase
+Name[de]=Mondphase
+Comment=Current moon phase and lunar calendar in the COSMIC panel
+Comment[de]=Aktuelle Mondphase und Mondkalender im COSMIC-Panel
+Type=Application
+Exec=cosmic-applet-moonphase
+Icon=com.github.crsct.cosmic-applet-moonphase
+Terminal=false
+StartupNotify=false
+NoDisplay=true
+Categories=COSMIC;
+Keywords=COSMIC;Iced;moon;lunar;Mond;
+X-CosmicApplet=true
+X-CosmicHoverPopup=Auto
+X-OverflowPriority=10

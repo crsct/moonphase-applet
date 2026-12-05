@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="addon">
+  <id>com.github.crsct.cosmic-applet-moonphase</id>
+  <extends>com.system76.CosmicPanel</extends>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-or-later</project_license>
+  <name>Moon Phase</name>
+  <developer id="com.github.crsct">
+    <name>crsct</name>
+  </developer>
+  <summary>Current moon phase and lunar calendar in the COSMIC panel</summary>
+  <description>
+    <p>Shows the current moon phase as a panel icon that follows the COSMIC theme.
+    The popup lists the age of the moon, illumination and the dates of this lunation's
+    new moon, quarters and full moon in local time.</p>
+  </description>
+  <url type="homepage">https://github.com/crsct/moonphase-applet</url>
+  <url type="vcs-browser">https://github.com/crsct/moonphase-applet</url>
+  <launchable type="desktop-id">com.github.crsct.cosmic-applet-moonphase.desktop</launchable>
+  <provides>
+    <binary>cosmic-applet-moonphase</binary>
+  </provides>
+  <categories>
+    <category>COSMIC</category>
+  </categories>
+  <content_rating type="oars-1.1" />
+</component>
